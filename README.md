@@ -95,6 +95,17 @@ TX07K-TXC regenerates the 8-bit `sensorId` on every battery change; the channel 
 - After a battery swap the new `<id>_<channel>` is written into `Room.SensorNewName` and the service eventually switches over.
 - Home Assistant only sees `Room.SensorName` — discovery and the state topic use it, so HA entities survive battery swaps without manual edits.
 
+### Resending a room to a weather station (`Room.Resend`)
+
+A room can be re-sent to a standalone weather station that expects its own 433 MHz sensor. The Arduino on `COMPort` transmits the frame (sketch in [Zefek/TX07K-TXC](https://github.com/Zefek/TX07K-TXC), `examples/`), the service only builds it:
+
+- `Room.Resend` — `true` turns resending on for the room.
+- `Room.ResendSensorId` — sensor id (0–255) the station is paired with. Pick a fixed value; unlike the real sensor it never changes.
+- `Room.ResendChannel` — channel (1–3) the station listens on.
+
+Every reading of such a room, regardless of whether it arrived over serial or MQTT, is encoded by [WeatherStationFrame.cs](TemperatureSensorArduinoReader/WeatherStationFrame.cs) and written to the serial port as 12 hex characters followed by `
+` (e.g. `8B00D75A4E80` = id `0x8B`, channel 1, 21.5 °C, 45 %). If `Resend` is set but the id or channel is missing or out of range, the service logs a warning and sends nothing.
+
 ## Configuration
 
 `appsettings.json` in the application directory, section `TemperatureAppSettings` (see [TemperatureAppSettings.cs](TemperatureSensorArduinoReader/TemperatureAppSettings.cs)):
