@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using System.Buffers;
 using System.IO.Ports;
 using System.Text;
@@ -11,19 +10,18 @@ namespace TemperatureSensorArduinoReader;
 
 internal class Worker : BackgroundService
 {
-    private SerialPort? serialPort;
-    private readonly IOptions<TemperatureAppSettings> options;
+    private readonly ArduinoSerialPort serialPort;
     private readonly ILogger<Worker> logger;
     private readonly IServiceProvider serviceProvider;
     private readonly TX07KTXCResolver resolver;
     private CancellationToken cancellationToken;
 
-    public Worker(IOptions<TemperatureAppSettings> options, ILogger<Worker> logger, IServiceProvider serviceProvider, TX07KTXCResolver resolver)
+    public Worker(ILogger<Worker> logger, IServiceProvider serviceProvider, TX07KTXCResolver resolver, ArduinoSerialPort serialPort)
     {
-        this.options = options;
         this.logger = logger;
         this.serviceProvider = serviceProvider;
         this.resolver = resolver;
+        this.serialPort = serialPort;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -34,7 +32,6 @@ internal class Worker : BackgroundService
         using var scope = serviceProvider.CreateScope();
         var sensorService = scope.ServiceProvider.GetService<SensorService>();
         await sensorService!.SendAllSensorsDiscovery(stoppingToken);
-        serialPort = new SerialPort(options.Value.COMPort, 9600);
         serialPort.DataReceived += Sp_DataReceived;
         serialPort.Open();
         while (!stoppingToken.IsCancellationRequested)
@@ -48,8 +45,7 @@ internal class Worker : BackgroundService
     {
         logger.LogInformation("Data received at: {Time}", DateTimeOffset.Now);
         Thread.Sleep(1000);
-        var buffer = new byte[serialPort!.BytesToRead];
-        serialPort.Read(buffer, 0, serialPort.BytesToRead);
+        var buffer = serialPort.ReadAvailable();
         await ProcessBuffer(buffer, cancellationToken);
     }
 
@@ -90,17 +86,10 @@ internal class Worker : BackgroundService
     public override Task StopAsync(CancellationToken cancellationToken)
     {
         logger.LogInformation("Worker stopping at: {Time}", DateTimeOffset.Now);
-        if (serialPort != null && serialPort.IsOpen)
+        if (serialPort.IsOpen)
         {
             serialPort.Close();
-            serialPort.Dispose();
         }
         return base.StopAsync(cancellationToken);
-    }
-
-    public override void Dispose()
-    {
-        base.Dispose();
-        serialPort?.Dispose();
     }
 }

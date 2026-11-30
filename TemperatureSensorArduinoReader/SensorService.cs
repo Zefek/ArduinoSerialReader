@@ -12,13 +12,15 @@ namespace TemperatureSensorArduinoReader
         private readonly RabbitService rabbitService;
         private readonly ILogger<SensorService> logger;
         private readonly SensorMetrics metrics;
+        private readonly ArduinoSerialPort arduinoSerialPort;
 
-        public SensorService(RoomRepository roomRepository, RabbitService rabbitService, SensorMetrics metrics, ILogger<SensorService> logger)
+        public SensorService(RoomRepository roomRepository, RabbitService rabbitService, SensorMetrics metrics, ArduinoSerialPort arduinoSerialPort, ILogger<SensorService> logger)
         {
             this.roomRepository = roomRepository;
             this.rabbitService = rabbitService;
             this.logger = logger;
             this.metrics = metrics;
+            this.arduinoSerialPort = arduinoSerialPort;
         }
 
         private async Task SendSensorDiscovery(string sensorName, CancellationToken cancellationToken)
@@ -85,6 +87,41 @@ namespace TemperatureSensorArduinoReader
             logger.LogInformation("Publishing data for sensor {Sensor} to topic TX07KTXC/{Topic}/state: {Data}", sensor.Name, topic, body);
             await rabbitService.Publish(body, "TX07KTXC/" + topic + "/state", cancellationToken);
             metrics.RecordReading(sensor, room?.Name ?? sensor.Name);
+            if (room is { Resend: true })
+            {
+                ResendToWeatherStation(room, sensor);
+            }
+        }
+
+        /// <summary>
+        /// Sends the reading to the Arduino, which transmits it to the weather station
+        /// as the emulated sensor configured on the room. A failure here must not fail
+        /// the processing of the reading itself.
+        /// </summary>
+        private void ResendToWeatherStation(Room room, Sensor sensor)
+        {
+            if (room.ResendSensorId is not int sensorId || sensorId < WeatherStationFrame.MinSensorId || sensorId > WeatherStationFrame.MaxSensorId
+                || room.ResendChannel is not int channel || channel < WeatherStationFrame.MinChannel || channel > WeatherStationFrame.MaxChannel)
+            {
+                logger.LogWarning("Room {Room} has Resend set, but ResendSensorId ({SensorId}) or ResendChannel ({Channel}) is missing or out of range.", room.Name, room.ResendSensorId, room.ResendChannel);
+                return;
+            }
+            try
+            {
+                var frame = WeatherStationFrame.Build(sensorId, channel, sensor.Temperature, sensor.Humidity);
+                if (arduinoSerialPort.TryWriteLine(frame))
+                {
+                    logger.LogInformation("Resent room {Room} to weather station as sensor {SensorId} channel {Channel}: {Frame}", room.Name, sensorId, channel, frame);
+                }
+                else
+                {
+                    logger.LogWarning("Could not resend room {Room} to weather station: serial port is not open.", room.Name);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error resending room {Room} to weather station.", room.Name);
+            }
         }
     }
 }

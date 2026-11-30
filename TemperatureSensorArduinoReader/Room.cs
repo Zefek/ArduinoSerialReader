@@ -19,5 +19,11 @@ namespace TemperatureSensorArduinoReader
         public string? SensorNewName { get; set; }
 
         public bool HasWindow { get; set; } = false;
+
+        public bool Resend { get; set; } = false;
+
+        public int? ResendSensorId { get; set; }
+
+        public int? ResendChannel { get; set; }
     }
 }

@@ -83,6 +83,7 @@ try
 
     builder.Services.AddScoped<RoomRepository>();
     builder.Services.AddSingleton<RabbitService>();
+    builder.Services.AddSingleton<ArduinoSerialPort>();
     builder.Services.AddScoped<SensorService>();
     builder.Services.AddScoped<SensorRepository>();
     builder.Services.AddScoped<SensorPipeline>();
