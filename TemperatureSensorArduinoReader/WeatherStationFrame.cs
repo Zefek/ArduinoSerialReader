@@ -21,7 +21,7 @@ internal static class WeatherStationFrame
     public const int MinChannel = 1;
     public const int MaxChannel = 3;
 
-    public static string Build(int sensorId, int channel, double temperature, int humidity)
+    public static string Build(int sensorId, int channel, double temperature, int humidity, bool batteryLow = false)
     {
         if (sensorId < MinSensorId || sensorId > MaxSensorId)
         {
@@ -37,11 +37,10 @@ internal static class WeatherStationFrame
 
         var frame = new byte[6];
         frame[0] = (byte)sensorId;
-        frame[1] = (byte)(((channel - 1) << 4) | (tenths >> 8));
+        frame[1] = (byte)((batteryLow ? 0x80 : 0) | ((channel - 1) << 4) | (tenths >> 8));
         frame[2] = (byte)(tenths & 0xFF);
-        int c = 1; // konstanta, 0-31
-        frame[3] = (byte)((relativeHumidity << 1) | (c >> 4));
-        frame[4] = (byte)((c & 0x0F) << 4);
+        frame[3] = (byte)(relativeHumidity << 1);
+        frame[4] = 0x40;
 
         var sum = 0;
         for (var nibble = 0; nibble < 9; nibble++)
