@@ -108,7 +108,7 @@ namespace TemperatureSensorArduinoReader
             }
             try
             {
-                var frame = WeatherStationFrame.Build(sensorId, channel, sensor.Temperature, sensor.Humidity);
+                var frame = WeatherStationFrame.Build(sensorId, channel, sensor.Temperature, sensor.Humidity, sensor.BatteryLow);
                 if (arduinoSerialPort.TryWriteLine(frame))
                 {
                     logger.LogInformation("Resent room {Room} to weather station as sensor {SensorId} channel {Channel}: {Frame}", room.Name, sensorId, channel, frame);
