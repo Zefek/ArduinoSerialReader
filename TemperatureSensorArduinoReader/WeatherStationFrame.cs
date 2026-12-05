@@ -39,7 +39,7 @@ internal static class WeatherStationFrame
         frame[0] = (byte)sensorId;
         frame[1] = (byte)(((channel - 1) << 4) | (tenths >> 8));
         frame[2] = (byte)(tenths & 0xFF);
-        int c = 0; // konstanta, 0-31
+        int c = 1; // konstanta, 0-31
         frame[3] = (byte)((relativeHumidity << 1) | (c >> 4));
         frame[4] = (byte)((c & 0x0F) << 4);
 
