@@ -39,8 +39,9 @@ internal static class WeatherStationFrame
         frame[0] = (byte)sensorId;
         frame[1] = (byte)(((channel - 1) << 4) | (tenths >> 8));
         frame[2] = (byte)(tenths & 0xFF);
-        frame[3] = (byte)(relativeHumidity << 1);
-        frame[4] = 0x40;
+        int c = 0; // konstanta, 0-31
+        frame[3] = (byte)((relativeHumidity << 1) | (c >> 4));
+        frame[4] = (byte)((c & 0x0F) << 4);
 
         var sum = 0;
         for (var nibble = 0; nibble < 9; nibble++)
