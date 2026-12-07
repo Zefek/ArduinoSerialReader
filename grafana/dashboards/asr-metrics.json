@@ -137,11 +137,50 @@
       "targets": [ { "refId": "A", "expr": "sum(increase(asr_mqtt_reconnects_total[$__range]))" } ]
     },
     {
+      "id": 8,
+      "type": "table",
+      "title": "Souhrn – co naposledy hlásilo (nejhorší nahoře)",
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "grafana-postgresql-temperatures" },
+      "gridPos": { "h": 8, "w": 16, "x": 0, "y": 5 },
+      "description": "Jeden řádek na místnost: kdy naposledy dorazil záznam, jak dávno a kolikanásobek očekávaného intervalu to je.",
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "× interval" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } },
+              { "id": "decimals", "value": 1 },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "yellow", "value": 1.5 },
+                    { "color": "red", "value": 5 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "× interval", "desc": true } ] },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT \"Name\" as \"Místnost\", latest.\"Timestamp\" as \"Naposledy\", ROUND((EXTRACT(EPOCH FROM (now() - latest.\"Timestamp\")) / 60 / 1)::NUMERIC, 1) as \"× interval\" FROM public.\"Rooms\" R left join lateral (select \"Timestamp\" from public.\"SensorReadings\" SR where COALESCE(R.\"SensorNewName\", R.\"SensorName\") = SR.\"SensorName\" order by \"Timestamp\" desc limit 1) latest on true order by ROUND((EXTRACT(EPOCH FROM (now() - latest.\"Timestamp\")) / 60 / 1)::NUMERIC, 1) DESC"
+        }
+      ]
+    },
+    {
       "id": 10,
       "type": "barchart",
       "title": "Počet odeslání podle senzoru (za zvolené období)",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "gridPos": { "h": 8, "w": 16, "x": 0, "y": 5 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
       "description": "increase(asr.readings.processed) na senzor za celý zvolený časový rozsah. Sloupec = kolik čtení daný senzor za období odeslal. Nulový / chybějící sloupec = senzor v tom období mlčel.",
       "fieldConfig": {
         "defaults": {
